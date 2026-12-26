@@ -3,7 +3,7 @@
 
 import {
   PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFObjectCopier, PDFPage, PDFRef, PDFStream,
-  degrees,
+  PDFString, degrees,
 } from './vendor/pdf-lib/pdf-lib.esm.min.js';
 
 // Portrait width and height in points (72 per inch).
@@ -105,6 +105,7 @@ async function fitPage(page, [width, height]) {
     page.node.set(PDFName.of('Contents'), context.register(context.flateStream('/Page Do')));
   }
   page.scaleAnnotations(scale, scale); // links, comments and form fields
+  scaleStyles(page, scale);
 
   for (const key of ['CropBox', 'BleedBox', 'TrimBox', 'ArtBox', 'UserUnit']) {
     page.node.delete(PDFName.of(key));
@@ -115,6 +116,40 @@ async function fitPage(page, [width, height]) {
     width,
     height,
   );
+}
+
+// Comments and form fields also store their line widths and font sizes. PDF apps
+// use those to redraw one after an edit, so they need to match the new size.
+function scaleStyles(page, scale) {
+  const { context } = page.doc;
+  const scaled = (number) => String(Number((number * scale).toFixed(3)));
+
+  for (const ref of page.node.Annots()?.asArray() ?? []) {
+    const comment = context.lookup(ref);
+    const get = (key) => comment.lookup(PDFName.of(key));
+    const set = (key, value) => comment.set(PDFName.of(key), value);
+
+    const width = get('BS')?.lookup?.(PDFName.of('W'));
+    if (width) {
+      const style = get('BS').clone(context); // it may be shared with other comments
+      style.set(PDFName.of('W'), context.obj(width.asNumber() * scale));
+      set('BS', style);
+    }
+    const border = get('Border')?.asArray?.().slice();
+    if (border?.[2]) {
+      border[2] = context.obj(context.lookup(border[2]).asNumber() * scale);
+      set('Border', context.obj(border));
+    }
+
+    // Plain style, such as "/Helv 12 Tf"
+    const plain = get('DA')?.decodeText?.();
+    if (plain) set('DA', PDFString.of(plain.replace(/[\d.]+(?=\s+Tf)/, scaled)));
+    // Rich text styles, such as "font-size:12pt"
+    for (const key of ['DS', 'RC']) {
+      const rich = get(key)?.decodeText?.();
+      if (rich) set(key, PDFHexString.fromText(rich.replace(/(font(?:-size)?\s*:[^;"<>]*?)([\d.]+)(?=pt)/g, (_, start, size) => start + scaled(size))));
+    }
+  }
 }
 
 // Form fields are listed once for the whole file. Without the list, what people
