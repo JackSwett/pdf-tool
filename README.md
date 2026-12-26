@@ -13,7 +13,7 @@ It's a static page with no build step and nothing to install.
 - `public/merge.js` does everything to do with PDFs: opening, merging, turning
   and resizing.
 - `public/vendor/` has the two libraries, unchanged from npm.
-- `tests/` has the tests, which use the PDFs in `test-pdfs/`.
+- `tests/` has the tests, which make the PDFs they need.
 
 ## How it works
 

@@ -1,12 +1,10 @@
 // Run with: node --test
 
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 import { SIZES, merge, openPdf } from '../public/merge.js';
-import { PDFArray, PDFDocument, PDFName, degrees } from '../public/vendor/pdf-lib/pdf-lib.esm.min.js';
+import { PDFArray, PDFDocument, PDFName, PDFRef, degrees } from '../public/vendor/pdf-lib/pdf-lib.esm.min.js';
 
-const samples = new URL('../test-pdfs/', import.meta.url);
 const A4 = SIZES['ISO A4 (210 × 297 mm)'];
 
 // Makes a PDF with one 300 × 200 page for each rotation given.
@@ -31,12 +29,11 @@ function shownSize(page) {
   return page.getRotation().angle % 180 ? [height, width] : [width, height];
 }
 
-test('merges the sample files in order', async () => {
-  const names = (await readdir(samples)).sort();
-  const files = await Promise.all(names.map(async (name) => file(await readFile(new URL(name, samples)))));
-  const expected = files.flatMap(({ doc }) => doc.getPages().map(shownSize));
+test('merges files in order', async () => {
+  const sizes = [[300, 200], [400, 500], [600, 100]];
+  const files = await Promise.all(sizes.map(async (size) => file(await make([], (doc) => { doc.addPage(size); }))));
   const output = await read(await merge(files));
-  assert.deepEqual(output.getPages().map(shownSize), expected);
+  assert.deepEqual(output.getPages().map(shownSize), sizes);
 });
 
 test('turns are added to the rotation a page already has', async () => {
@@ -97,8 +94,29 @@ test('password-protected files are refused, but restricted ones open', async () 
 });
 
 test('damaged files are refused', async () => {
-  const good = await readFile(new URL('1-el1088.pdf', samples));
-  const cut = [0.02, 0.6, 0.9, 0.96].map((part) => good.subarray(0, good.length * part));
-  const bad = [new Uint8Array(), new TextEncoder().encode('Not a PDF'), ...cut];
+  const good = await make([0]);
+  const bad = [new Uint8Array(), new TextEncoder().encode('Not a PDF'), good.subarray(0, good.length / 2)];
   for (const bytes of bad) await assert.rejects(openPdf(bytes), /damaged or isn’t a PDF/);
+});
+
+test('files with parts missing are refused', async () => {
+  const good = await make([0, 0], (doc) => {
+    doc.getForm().createTextField('name').addToPage(doc.getPage(0));
+  });
+  await openPdf(good);
+
+  // Each finds the reference to one part of the first page.
+  const parts = {
+    page: (page) => page.ref,
+    text: (page) => page.node.Contents().get(0),
+    font: (page) => page.node.Resources().lookup(PDFName.of('Font')).values()[0],
+    field: (page) => page.node.Annots().lookup(0).lookup(PDFName.of('AP')).get(PDFName.of('N')),
+  };
+  for (const [name, part] of Object.entries(parts)) {
+    const doc = await read(good);
+    const ref = part(doc.getPage(0));
+    assert.ok(ref instanceof PDFRef, name);
+    doc.context.delete(ref);
+    await assert.rejects(openPdf(await doc.save()), /damaged or isn’t a PDF/, name);
+  }
 });
