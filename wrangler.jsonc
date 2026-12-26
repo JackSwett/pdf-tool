@@ -1,0 +1,10 @@
+{
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "pdf",
+  // The whole site is static files; there is no server code.
+  "assets": { "directory": "./public" },
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "pdf.swett.org", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

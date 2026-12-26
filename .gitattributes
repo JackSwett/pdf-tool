@@ -1,0 +1,6 @@
+# Use Linux line endings everywhere, including on Windows.
+* text=auto eol=lf
+
+# Store these exactly as downloaded.
+public/vendor/** -text
+*.pdf binary

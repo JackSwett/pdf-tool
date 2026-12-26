@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF Tool</title>
+  <meta name="description" content="Merge, rotate and resize PDFs. Your files stay on your device.">
+  <meta name="theme-color" content="#f6f5f1">
+  <!-- Only this site's own files can load, and nothing can be sent anywhere else. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>PDF Tool</h1>
+    <p>Merge, rotate and resize PDFs. Your files stay on your device.</p>
+  </header>
+
+  <main>
+    <section id="controls" aria-label="Files and options">
+      <label id="add">
+        <input type="file" id="picker" accept=".pdf,application/pdf" multiple>
+        <strong>Add PDFs</strong>
+        <span>or drop them anywhere on the page</span>
+      </label>
+
+      <ul id="problems" role="alert"></ul>
+      <ol id="files" aria-label="Files, in order"></ol>
+
+      <div id="options" hidden>
+        <label for="size">Page size</label>
+        <select id="size">
+          <option value="">Original sizes</option>
+        </select>
+        <div id="orientation" role="radiogroup" aria-label="Orientation" hidden>
+          <label><input type="radio" name="orientation" value="portrait" checked> Portrait</label>
+          <label><input type="radio" name="orientation" value="landscape"> Landscape</label>
+        </div>
+        <button id="save" class="primary" disabled>Save merged PDF</button>
+      </div>
+    </section>
+
+    <section id="preview" aria-label="Preview of the merged PDF" hidden>
+      <div id="stage"></div>
+      <div id="toolbar">
+        <button id="left" aria-label="Turn this page left" title="Turn this page left">↺</button>
+        <button id="previous" aria-label="Previous page" title="Previous page">‹</button>
+        <output id="position"></output>
+        <button id="next" aria-label="Next page" title="Next page">›</button>
+        <button id="right" aria-label="Turn this page right" title="Turn this page right">↻</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- One row of the file list -->
+  <template id="row">
+    <li draggable="true">
+      <button class="name" title="Show in preview"><span></span><small></small></button>
+      <button class="up" title="Move up">↑</button>
+      <button class="down" title="Move down">↓</button>
+      <button class="turn" title="Turn all pages right">↻</button>
+      <button class="remove" title="Remove">✕</button>
+    </li>
+  </template>
+</body>
+</html>
